@@ -1,7 +1,7 @@
 # Imagen de produccion de la API (incluye la interfaz web estatica). Construir desde la raiz del proyecto:
 #   docker build -t premium-erp-colegio .
 # Si el tag de Maven con JDK 25 no existe aun en tu registro, usa uno disponible (3.9-eclipse-temurin-25 o similar).
-FROM maven:3.9-eclipse-temurin-25 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /src
 COPY backend/pom.xml .
 RUN mvn -B -q dependency:go-offline
