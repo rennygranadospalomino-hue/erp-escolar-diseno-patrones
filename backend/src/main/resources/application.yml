@@ -1,0 +1,102 @@
+server:
+  port: 5090
+  # Detras de un proxy inverso (Nginx, ALB) poner FORWARD_HEADERS=framework para ver la IP real del cliente.
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+  tomcat:
+    max-http-form-post-size: 1MB
+
+spring:
+  application:
+    name: premium-erp-colegio
+  datasource:
+    url: jdbc:mysql://${MYSQL_SERVER:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:premium_erp_colegio}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Lima&characterEncoding=utf8
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
+  jpa:
+    hibernate:
+      ddl-auto: validate   # el esquema lo controla Flyway
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true      # /actuator/health/liveness y /actuator/health/readiness
+      show-details: never
+  metrics:
+    tags:
+      application: premium-erp-colegio
+
+logging:
+  file:
+    name: ${LOG_FILE:}                 # ej. logs/api.log; vacio = solo consola
+  logback:
+    rollingpolicy:
+      max-file-size: 20MB
+      max-history: 14
+      total-size-cap: 500MB
+
+app:
+  # Token para que Prometheus lea /actuator/prometheus (cabecera X-Metrics-Token, minimo 16 caracteres). Vacio = cerrado.
+  metrics-token: ${METRICS_TOKEN:}
+  security:
+    login-max-per-minute: ${LOGIN_MAX_POR_MINUTO:60}
+  jwt:
+    # Definir JWT_SECRET (minimo 32 caracteres) en produccion. Si esta vacio se genera uno al azar
+    # en cada arranque (los tokens dejan de valer al reiniciar; ok para desarrollo).
+    secret: ${JWT_SECRET:}
+    access-minutes: 30
+    refresh-days: 7
+  seed:
+    admin-username: ${SEED_ADMIN_USERNAME:superadmin}
+    admin-email: ${SEED_ADMIN_EMAIL:superadmin@premium.local}
+    # Si esta vacio se genera una clave al azar y se muestra UNA vez en la consola.
+    admin-password: ${SEED_ADMIN_PASSWORD:}
+  cors:
+    allowed-origins: http://localhost:5173,http://localhost:4200,http://localhost:3000
+
+erp:
+  facturacion:
+    # SIMULADO: no contacta a SUNAT; genera un CDR de aceptacion local. Solo para pruebas y demostraciones (nunca con ambiente PRODUCCION).
+    simulado: ${FACTURACION_SIMULADO:false}
+    programador: ${FACTURACION_PROGRAMADOR:true}
+    url-beta: ${SUNAT_URL_BETA:https://e-beta.sunat.gob.pe/ol-ti-itcpfegem-beta/billService}
+    url-produccion: ${SUNAT_URL_PRODUCCION:https://e-factura.sunat.gob.pe/ol-ti-itcpfegem/billService}
+    url-consulta: ${SUNAT_URL_CONSULTA:https://e-factura.sunat.gob.pe/ol-it-wsconscpegem/billConsultService}
+    algoritmo-firma: ${FACTURACION_FIRMA:sha256}
+    clave-cifrado: ${ERP_CRYPTO_KEY:}
+  reportes:
+    programador: ${REPORTES_PROGRAMADOR:true}
+  saas:
+    dias-prueba: ${DIAS_PRUEBA:30}
+    dominio-base: ${DOMINIO_BASE:}
+    registro-publico: ${REGISTRO_PUBLICO:true}
+    programador: ${SAAS_PROGRAMADOR:true}
+  notificaciones:
+    # SIMULADO: la cola se marca como enviada sin contactar a ningun proveedor. Cambiar cuando haya SMTP / WhatsApp / SMS reales.
+    modo: ${NOTIFICACIONES_MODO:SIMULADO}

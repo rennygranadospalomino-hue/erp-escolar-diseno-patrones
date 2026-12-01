@@ -1,0 +1,10 @@
+.env
+target/
+.idea/
+.vscode/
+*.log
+backups/
+application-local.yml
+tools/
+api.log
+respaldos/

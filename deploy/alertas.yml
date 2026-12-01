@@ -1,0 +1,23 @@
+groups:
+  - name: premium-erp-colegio
+    rules:
+      - alert: ApiCaida
+        expr: up{job="premium-erp-colegio"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "La API no responde desde hace 2 minutos" }
+      - alert: ErroresDeServidor
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) > 0.1
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Mas de 0.1 errores 5xx por segundo durante 5 minutos" }
+      - alert: LatenciaAlta
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "El p95 de las respuestas supera 1 segundo" }
+      - alert: PoolDeConexionesSaturado
+        expr: hikaricp_connections_active / hikaricp_connections_max > 0.9
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "El pool de conexiones a MySQL esta casi lleno" }

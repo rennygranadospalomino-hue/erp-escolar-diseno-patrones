@@ -1,0 +1,1 @@
+digraph G { node [shape=tab,style=filled,fillcolor="#e7f5f1",fontname="DejaVu Sans"]; edge [style=dashed]; matricula -> "matricula.repository"; matricula -> finanzas; matricula -> dominio; "matricula.repository" -> dominio; alumnos -> dominio; academico -> dominio; finanzas -> dominio; finanzas -> facturacion; facturacion -> dominio; }

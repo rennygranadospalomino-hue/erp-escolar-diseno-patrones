@@ -1,0 +1,6 @@
+OK ultima vacante disponible
+OK seccion llena
+OK saldo tras pago parcial
+OK catalogo de documentos
+OK rechazo de comprobante incompleto
+OK construccion de boleta

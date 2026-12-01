@@ -1,0 +1,8 @@
+.git
+.github
+tools
+respaldos
+backend/target
+*.log
+.env
+credencialesdelsistema.txt

@@ -1,0 +1,24 @@
+# HTTPS automatico (Let's Encrypt). Certificado "bajo demanda": se emite la primera vez que alguien entra a
+# un dominio, pero SOLO si la API confirma que es el dominio base, www o el subdominio de un colegio existente.
+{
+	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://api:5090/api/v1/public/tls-permitido
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	reverse_proxy api:5090 {
+		header_up X-Forwarded-Proto https
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+# Redireccion de http a https la hace Caddy por defecto.

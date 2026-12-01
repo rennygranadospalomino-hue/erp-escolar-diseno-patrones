@@ -1,0 +1,79 @@
+# Despliegue en un servidor con Docker:
+#   1) copia .env.example a .env y completa JWT_SECRET, MYSQL_ROOT_PASSWORD, SEED_ADMIN_PASSWORD, METRICS_TOKEN
+#   2) docker compose up -d --build
+#   3) monitoreo opcional (Prometheus + Grafana):  docker compose --profile monitoreo up -d
+# La API queda en el puerto 5090: ponle delante un proxy inverso con HTTPS (ver docs/recuperacion_desastres.md y README).
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?defina MYSQL_ROOT_PASSWORD en .env}
+      MYSQL_DATABASE: premium_erp_colegio
+      TZ: America/Lima
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=-05:00"]
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # no se publica el puerto 3306: solo la API lo usa
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FACTURACION_SIMULADO: ${FACTURACION_SIMULADO:-false}
+      MYSQL_SERVER: db
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET (minimo 32 caracteres) en .env}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?defina SEED_ADMIN_PASSWORD en .env}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      FORWARD_HEADERS: ${FORWARD_HEADERS:-framework}
+      REGISTRO_PUBLICO: ${REGISTRO_PUBLICO:-false}
+      LOG_FILE: /app/logs/api.log
+    ports:
+      - "5090:5090"
+    volumes:
+      - apilogs:/app/logs
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ["monitoreo"]
+    restart: unless-stopped
+    environment:
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        sed "s/__METRICS_TOKEN__/$$METRICS_TOKEN/" /etc/prometheus/prometheus.tpl.yml > /tmp/prometheus.yml
+        exec /bin/prometheus --config.file=/tmp/prometheus.yml --storage.tsdb.path=/prometheus
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.tpl.yml:ro
+      - ./deploy/alertas.yml:/etc/prometheus/alertas.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    profiles: ["monitoreo"]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-cambiar-esta-clave}
+    volumes:
+      - grafdata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  dbdata:
+  apilogs:
+  promdata:
+  grafdata:

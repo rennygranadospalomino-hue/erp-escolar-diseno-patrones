@@ -1,0 +1,101 @@
+# Produccion en un VPS: Caddy (HTTPS automatico) + API + MySQL. Solo Caddy publica puertos (80 y 443).
+#   cp .env.prod.example .env   (completar todos los valores)
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Monitoreo opcional: docker compose -f docker-compose.prod.yml --profile monitoreo up -d
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?defina MYSQL_ROOT_PASSWORD en .env}
+      MYSQL_DATABASE: premium_erp_colegio
+      MYSQL_USER: erp
+      MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD:?defina MYSQL_APP_PASSWORD en .env}
+      TZ: America/Lima
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=-05:00", "--max-connections=200"]
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_SERVER: db
+      MYSQL_USER: erp
+      MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET (minimo 32 caracteres) en .env}
+      ERP_CRYPTO_KEY: ${ERP_CRYPTO_KEY:?defina ERP_CRYPTO_KEY (minimo 16 caracteres; cifra las credenciales SUNAT) en .env}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?defina SEED_ADMIN_PASSWORD en .env}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      DOMINIO_BASE: ${DOMINIO_BASE:?defina DOMINIO_BASE en .env}
+      FORWARD_HEADERS: framework
+      REGISTRO_PUBLICO: ${REGISTRO_PUBLICO:-false}
+      NOTIFICACIONES_MODO: ${NOTIFICACIONES_MODO:-SIMULADO}
+      LOG_FILE: /app/logs/api.log
+    volumes:
+      - apilogs:/app/logs
+    expose:
+      - "5090"
+    # el healthcheck de la imagen (Dockerfile) consulta /actuator/health
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ["monitoreo"]
+    restart: unless-stopped
+    environment:
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        sed "s/__METRICS_TOKEN__/$$METRICS_TOKEN/" /etc/prometheus/prometheus.tpl.yml > /tmp/prometheus.yml
+        exec /bin/prometheus --config.file=/tmp/prometheus.yml --storage.tsdb.path=/prometheus
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.tpl.yml:ro
+      - ./deploy/alertas.yml:/etc/prometheus/alertas.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    profiles: ["monitoreo"]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-cambiar-esta-clave}
+    volumes:
+      - grafdata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  dbdata:
+  apilogs:
+  caddy_data:
+  caddy_config:
+  promdata:
+  grafdata:

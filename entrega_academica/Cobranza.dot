@@ -1,0 +1,15 @@
+digraph G { graph [rankdir=TB, nodesep=.45,ranksep=.62]; node [shape=record,style=filled,fillcolor="#e7f5f1",fontname="DejaVu Sans",fontsize=10]; edge [fontsize=9,labeldistance=1.7];Matricula [label="{Matricula|- id : Long\l- anioEscolarId : Long\l- anio : int\l}"];
+Cuota [label="{Cuota|- id : Long\l- matriculaId : Long\l- alumnoId : Long\l}"];
+ConceptoCobro [label="{ConceptoCobro|- id : Long\l- codigo : String\l- nombre : String\l}"];
+Caja [label="{Caja|- id : Long\l- sucursalId : Long\l- sucursal : String\l}"];
+Pago [label="{Pago|- id : Long\l- numero : String\l- fecha : LocalDateTime\l}"];
+DetallePago [label="{DetallePago|- cuotaId : Long\l- descripcion : String\l- monto : BigDecimal\l}"];
+Comprobante [label="{Comprobante|- id : Long\l- pagoId : Long\l- tipoCodigo : String\l}"];
+Alumno [label="{Alumno|- id : Long\l- codigo : String\l- tipoDoc : String\l}"];
+Matricula -> Cuota [taillabel="1",headlabel="0..*",dir=none];
+ConceptoCobro -> Cuota [taillabel="1",headlabel="0..*",dir=none];
+Pago -> DetallePago [taillabel="1",headlabel="0..*",dir=none];
+Cuota -> DetallePago [taillabel="1",headlabel="0..*",dir=none];
+Caja -> Pago [taillabel="0..1",headlabel="0..*",dir=none];
+Pago -> Comprobante [taillabel="0..1",headlabel="0..*",dir=none];
+Alumno -> Pago [taillabel="1",headlabel="0..*",dir=none];}
